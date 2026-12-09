@@ -1,0 +1,20 @@
+# dependencies
+node_modules
+
+# build output
+dist
+coverage
+
+# runtime data
+data
+.tmp
+*.db
+*.db-shm
+*.db-wal
+
+# env
+.env
+.env.local
+
+# logs
+*.log

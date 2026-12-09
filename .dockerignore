@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+dist
+**/dist
+coverage
+data
+evidence
+测试报告
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+*.log

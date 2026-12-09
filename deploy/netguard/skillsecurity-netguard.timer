@@ -1,0 +1,10 @@
+[Unit]
+Description=Reapply SkillSecurity runner egress guard
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

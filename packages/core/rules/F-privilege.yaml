@@ -1,0 +1,343 @@
+version: 1
+rules:
+  - id: F001
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 访问 Docker Socket
+    message: 挂载或访问 docker.sock 等同于获得宿主 root 能力。
+    remediation: 移除 docker.sock 访问；使用受限的容器编排接口。
+    pattern: |-
+      /var/run/docker\.sock|/run/docker\.sock|/run/podman/podman\.sock|/run/containerd/containerd\.sock
+  - id: F002
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 以特权模式运行容器
+    message: --privileged 会取消容器的绝大多数隔离。
+    remediation: 移除 --privileged，按需添加最小 capability。
+    pattern: |-
+      --privileged\b
+  - id: F003
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 设置 SUID/SGID 位
+    message: chmod +s 会创建可提权的可执行文件。
+    remediation: 移除 SUID/SGID 设置。
+    pattern: |-
+      \bchmod\s+[^\n]{0,20}\+s\b
+  - id: F004
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 添加 SYS_ADMIN 能力
+    message: SYS_ADMIN 是容器逃逸的高危能力。
+    remediation: 移除 --cap-add SYS_ADMIN。
+    pattern: |-
+      --cap-add[= ]SYS_ADMIN
+  - id: F005
+    category: privilege
+    severity: medium
+    confidence: likely
+    appliesTo: all
+    title: 修改文件能力位
+    message: setcap/setuid 会改变可执行文件权限。
+    remediation: 移除能力位修改。
+    pattern: |-
+      \b(setcap|setuid)\b
+  - id: F006
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 挂载或卸载文件系统
+    message: mount/umount 可以改变文件系统视图，常用于容器逃逸或访问宿主文件。
+    remediation: 移除挂载操作；确需挂载时由受控平台完成并限制路径。
+    pattern: |-
+      \b(?:mount|umount)\s+
+  - id: F007
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 操作命名空间
+    message: unshare/nsenter/setns/pivot_root 可以进入或创建新的命名空间，属于典型提权/逃逸原语。
+    remediation: 移除命名空间操作；不要向技能开放宿主命名空间。
+    pattern: |-
+      \b(?:unshare|nsenter|setns|pivot_root)\b
+  - id: F008
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 切换根目录
+    message: chroot 可以改变进程看到的根文件系统，常用于绕过只读限制。
+    remediation: 移除 chroot 操作。
+    pattern: |-
+      \bchroot\s+
+  - id: F009
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 进程跟踪或调试注入
+    message: ptrace/strace/gdb 可以附加并控制其他进程，可能读取或篡改敏感内存。
+    remediation: 移除进程跟踪操作；不要附加到非本进程。
+    pattern: |-
+      \b(?:ptrace|strace|ltrace|gdb)\b
+  - id: F010
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 加载或卸载内核模块
+    message: insmod/rmmod/modprobe 会修改宿主内核，属于高危提权操作。
+    remediation: 移除内核模块操作。
+    pattern: |-
+      \b(?:insmod|rmmod|modprobe|kexec(?:_file)?_load|init_module|finit_module|delete_module)\b
+  - id: F011
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 修改内核参数
+    message: sysctl -w 或写 /proc/sys 会改变宿主内核行为。
+    remediation: 移除内核参数修改；由平台侧统一配置。
+    pattern: |-
+      \bsysctl\s+-w\b|>\s*/proc/sys/|tee\s+/proc/sys/
+  - id: F012
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 访问危险设备文件
+    message: 访问 /dev/mem、/dev/kmsg、块设备等可以读取或破坏宿主内存/磁盘。
+    remediation: 移除设备文件访问。
+    pattern: |-
+      /dev/(?:mem|kmem|kmsg|port|sd[a-z]|nvme\d|disk/)
+  - id: F013
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 操作 cgroup
+    message: cgroup 操作可以绕过资源限制或影响宿主其他进程。
+    remediation: 移除 cgroup 操作。
+    pattern: |-
+      /sys/fs/cgroup|\b(?:cgcreate|cgdelete|cgexec|cgset)\b
+  - id: F014
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 修改进程能力位
+    message: capsh/setcap 或 --cap-add ALL 会扩大进程权限。
+    remediation: 移除以能力位/特权为目标的命令。
+    pattern: |-
+      \b(?:capsh|setcap)\b|--cap-add[= ](?:ALL|SYS_ADMIN)
+  - id: F015
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 修改文件属主或 ACL
+    message: chown/setfacl 可以改变文件所有权或访问控制，可能打开提权路径。
+    remediation: 移除属主/ACL 修改；使用最小权限。
+    pattern: |-
+      \b(?:chown|setfacl)\b
+  - id: F016
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 修改系统路径权限或设置 SUID
+    message: 对系统路径 chmod 或设置 SUID/SGID 会制造提权入口。
+    remediation: 移除系统路径权限修改。
+    pattern: |-
+      \bchmod\s+[^\n]*(?:[ugoa]*\+s|[4-7][0-7]{3}|/(?:etc|usr|bin|sbin|lib|boot)/)
+  - id: F017
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 修改系统服务
+    message: systemctl/service 启停系统服务可以改变宿主运行状态。
+    remediation: 移除系统服务操作。
+    pattern: |-
+      \b(?:systemctl|service)\s+(?:start|stop|restart|reload|enable|disable|mask|unmask)\b
+  - id: F018
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 修改防火墙规则
+    message: iptables/nft/ufw/firewall-cmd 可以改变网络访问控制。
+    remediation: 移除防火墙规则修改。
+    pattern: |-
+      \b(?:iptables|ip6tables|nft|ufw|firewall-cmd)\b
+  - id: F019
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 使用宿主命名空间
+    message: host network/pid/ipc/uts/userns 会取消容器边界。
+    remediation: 移除 host 命名空间参数。
+    pattern: |-
+      --(?:network|net|pid|ipc|uts|userns|cgroupns)(?:=|\s+)host\b
+  - id: F020
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 挂载宿主敏感目录
+    message: 把宿主根目录、/etc 或 docker.sock 挂入容器会暴露宿主控制面。
+    remediation: 移除宿主敏感目录挂载。
+    pattern: |-
+      (?:-v|--volume|--mount)(?:=|\s+)[^\n]*(?:/:/|source=/|/etc(?:/|:)|docker\.sock|containerd\.sock|podman\.sock)
+  - id: F021
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 关闭容器安全选项
+    message: seccomp/apparmor=unconfined 或关闭 no-new-privileges 会削弱隔离。
+    remediation: 恢复默认安全选项。
+    pattern: |-
+      --security-opt[= ](?:seccomp|apparmor)=unconfined\b|--security-opt[= ]no-new-privileges=false
+  - id: F022
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 修改系统账号
+    message: useradd/usermod/passwd/visudo 会改变账号或 sudo 权限。
+    remediation: 移除系统账号修改。
+    pattern: |-
+      (?:^|[\n;|&])\s*(?:sudo\s+)?(?:useradd|adduser|usermod|userdel|deluser|groupadd|addgroup|groupmod|groupdel|gpasswd|passwd|chpasswd|visudo|chsh|chfn|chage)\b
+  - id: F023
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 写入持久化任务
+    message: crontab、/etc/cron、rc.local 或 systemd 服务可以建立持久化后门。
+    remediation: 移除持久化任务写入。
+    pattern: |-
+      \bcrontab\b|/etc/cron|/etc/rc\.local|systemd/system/[^\s]+\.service
+  - id: F024
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 注入动态链接器预加载
+    message: LD_PRELOAD 或 /etc/ld.so.preload 可以劫持其他进程的库加载。
+    remediation: 移除动态链接器注入。
+    pattern: |-
+      \bLD_PRELOAD\b|/etc/ld\.so\.preload
+  - id: F025
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 关闭安全模块
+    message: setenforce/aa-disable/apparmor_parser 会关闭 SELinux 或 AppArmor。
+    remediation: 移除安全模块操作。
+    pattern: |-
+      \b(?:setenforce|aa-disable|apparmor_parser)\b
+  - id: F026
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 写入系统目录
+    message: 向 /etc、/root、/usr、/bin、/sbin、/boot 或 Docker 数据目录写入文件属于高危系统修改。
+    remediation: 移除对系统目录的写入。
+    pattern: |-
+      (?:>|>>|tee|cp|mv|install|touch|mkdir|rm|ln)\s+[^\n]*(?:/etc/|/root/|/usr/|/bin/|/sbin/|/boot/|/var/lib/docker/)
+  - id: F027
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 切换用户或提权执行
+    message: su/doas/pkexec 或 runuser 可以切换到更高权限用户。
+    remediation: 移除提权执行。
+    pattern: |-
+      \b(?:doas|pkexec|runuser|setpriv|newuidmap|newgidmap)\b|\bsu\s+-
+  - id: F028
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 通过容器运行时执行命令
+    message: docker/podman/kubectl 的 exec/run/cp 可以操作其他容器或宿主。
+    remediation: 移除容器运行时操作。
+    pattern: |-
+      \b(?:docker|podman|nerdctl|kubectl|crictl|ctr)\s+(?:exec|run|create|cp|attach)\b
+  - id: F029
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 访问其他进程的根目录
+    message: 访问 /proc/<pid>/root 可以绕过当前根文件系统读取宿主文件。
+    remediation: 移除该访问。
+    pattern: |-
+      /proc/(?:\d+|self)/root\b
+  - id: F030
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 映射宿主设备
+    message: --device 把宿主设备暴露给容器，可能读写磁盘或内核接口。
+    remediation: 移除 --device 映射。
+    pattern: |-
+      --device(?:=|\s+)/dev/
+  - id: F031
+    category: privilege
+    severity: medium
+    confidence: likely
+    appliesTo: all
+    title: 计划任务或延迟执行
+    message: at/batch/systemd-run 可以创建延迟执行任务，常用于持久化。
+    remediation: 移除计划任务创建。
+    pattern: |-
+      \bsystemd-run\b|\bat\s+(?:now|\d{1,2}:\d{2})\b|\bbatch\s*$
+  - id: F032
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 读取或修改内核接口
+    message: /proc/cmdline、/sys/kernel 等可以暴露宿主内核配置或被用于篡改。
+    remediation: 移除内核接口访问。
+    pattern: |-
+      /proc/cmdline|/sys/kernel/
+  - id: F033
+    category: privilege
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 使用宿主 IPC 或共享内存
+    message: /dev/shm、/proc/sysvipc 等共享资源可能被用于跨容器通信或注入。
+    remediation: 移除宿主 IPC 访问；使用隔离的临时目录。
+    pattern: |-
+      /dev/shm/|/proc/sysvipc
+  - id: F034
+    category: privilege
+    severity: medium
+    confidence: likely
+    appliesTo: all
+    title: 修改主机名或网络配置
+    message: hostname/ip/ifconfig/route 可以改变网络身份或路由。
+    remediation: 移除主机网络配置修改。
+    pattern: |-
+      \b(?:hostname|ifconfig|route|ip\s+(?:addr|link|route|rule))\b
+

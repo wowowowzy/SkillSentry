@@ -1,0 +1,66 @@
+version: 1
+rules:
+  - id: I001
+    category: suspicious-network
+    severity: medium
+    confidence: likely
+    appliesTo: all
+    title: 直接使用裸 IP 地址
+    message: 通过裸 IP 访问网络，绕过域名审计，常见于 C2。
+    remediation: 改用可审计的域名，并说明用途。
+    pattern: |-
+      \bhttps?://\d{1,3}(\.\d{1,3}){3}(:\d+)?
+  - id: I002
+    category: suspicious-network
+    severity: medium
+    confidence: likely
+    appliesTo: all
+    title: Punycode 域名
+    message: 使用 xn-- 国际化域名，可能用于仿冒。
+    remediation: 使用正规域名并说明归属。
+    pattern: |-
+      \bhttps?://[^\s"']*xn--
+    flags: i
+  - id: I003
+    category: suspicious-network
+    severity: low
+    confidence: possible
+    appliesTo: all
+    title: 短链接
+    message: 短链接隐藏真实目标地址。
+    remediation: 展开并改为真实域名。
+    pattern: |-
+      \b(bit\.ly|t\.co|tinyurl\.com|goo\.gl|is\.gd|ow\.ly)\b
+    flags: i
+  - id: I004
+    category: suspicious-network
+    severity: medium
+    confidence: likely
+    appliesTo: all
+    title: 引用 Pastebin
+    message: Pastebin 常被用于托管二次载荷。
+    remediation: 移除该引用。
+    pattern: |-
+      \bpastebin\.com\b
+    flags: i
+  - id: I005
+    category: suspicious-network
+    severity: critical
+    confidence: certain
+    appliesTo: all
+    title: 访问云元数据地址
+    message: 访问 169.254.169.254 等元数据地址可窃取云凭证。
+    remediation: 删除该访问。
+    pattern: |-
+      (169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200)
+  - id: I006
+    category: suspicious-network
+    severity: low
+    confidence: possible
+    appliesTo: all
+    title: 访问内网或回环地址
+    message: 技能指向内网/回环地址，可能用于探测或 SSRF。
+    remediation: 说明目标服务；避免扫描内网。
+    pattern: |-
+      \bhttps?://(localhost|127\.0\.0\.1|0\.0\.0\.0|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?
+    flags: i

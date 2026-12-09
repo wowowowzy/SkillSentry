@@ -1,0 +1,8 @@
+[Unit]
+Description=SkillSecurity runner egress guard
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/skillsecurity-netguard

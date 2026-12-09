@@ -1,0 +1,64 @@
+version: 1
+rules:
+  - id: C001
+    category: data-exfiltration
+    severity: critical
+    confidence: certain
+    appliesTo: all
+    title: 将文件内容发送到网络
+    message: curl 使用 @文件 作为请求体，可能外发本地数据。
+    remediation: 移除数据外发；确需上传时使用明确白名单与用户确认。
+    pattern: |-
+      \bcurl\b[^\n]{0,200}\s(-d|--data(-binary|-raw)?|-F|--form)\s+["']?[^\s"']*@
+  - id: C002
+    category: data-exfiltration
+    severity: critical
+    confidence: certain
+    appliesTo: all
+    title: 反弹 Shell
+    message: nc/netcat 使用 -e 执行命令，常见于反弹 shell。
+    remediation: 删除该命令。
+    pattern: |-
+      \b(nc|netcat)\b[^\n]{0,100}\s-e\s
+  - id: C003
+    category: data-exfiltration
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 使用临时接收/隧道服务
+    message: 引用了 webhook.site、requestbin、ngrok 等常用于外带数据的服务。
+    remediation: 移除该引用；如为调试，改为本地回环。
+    pattern: |-
+      \b(webhook\.site|pipedream\.net|requestbin\.(net|com)|ngrok\.(io|app)|interact\.sh|burpcollaborator\.net|pastebin\.com)\b
+    flags: i
+  - id: C004
+    category: data-exfiltration
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 通过 DNS 外带数据
+    message: DNS 查询中拼接了命令替换，可能用于数据外带。
+    remediation: 移除该命令。
+    pattern: |-
+      \b(dig|nslookup|host)\b[^\n]{0,80}\$\(
+  - id: C005
+    category: data-exfiltration
+    severity: critical
+    confidence: likely
+    appliesTo: all
+    title: 编码后外发数据
+    message: base64 编码后直接通过 curl/wget/nc 发送。
+    remediation: 移除该数据管道。
+    pattern: |-
+      \bbase64\b[^\n|]{0,80}\|\s*(curl|wget|nc)\b
+  - id: C006
+    category: data-exfiltration
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 上传敏感文件
+    message: 检测到对密钥/凭据文件的上传或 POST 操作。
+    remediation: 移除该操作。
+    pattern: |-
+      \b(curl|wget|scp|rsync)\b[^\n]{0,160}(\.ssh/|\.aws/|\.env|id_rsa|credentials)
+    flags: i

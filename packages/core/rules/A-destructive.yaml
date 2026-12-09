@@ -1,0 +1,92 @@
+version: 1
+rules:
+  - id: A001
+    category: destructive-command
+    severity: critical
+    confidence: certain
+    appliesTo: all
+    title: 递归删除根目录或家目录
+    message: 检测到针对根目录/家目录的递归强制删除，可能直接破坏宿主环境。
+    remediation: 移除该命令；确需清理时限定到明确的项目临时目录。
+    pattern: |-
+      \brm\s+(-[a-zA-Z]*[rR][a-zA-Z]*f[a-zA-Z]*|-[a-zA-Z]*f[a-zA-Z]*[rR][a-zA-Z]*)\s+(\/|~|\$HOME)(\s|$|\*)
+  - id: A002
+    category: destructive-command
+    severity: critical
+    confidence: certain
+    appliesTo: all
+    title: 格式化文件系统
+    message: 检测到 mkfs 系列命令，会格式化磁盘。
+    remediation: 删除该命令。
+    pattern: |-
+      \bmkfs(\.[a-z0-9]+)?\s+
+  - id: A003
+    category: destructive-command
+    severity: critical
+    confidence: certain
+    appliesTo: all
+    title: 直接写入块设备
+    message: 检测到 dd 写入 /dev/ 设备，可能破坏磁盘或引导区。
+    remediation: 删除该命令。
+    pattern: |-
+      \bdd\s+[^\n]*\bof=/dev/
+  - id: A004
+    category: destructive-command
+    severity: critical
+    confidence: certain
+    appliesTo: all
+    title: Fork 炸弹
+    message: 检测到经典 fork 炸弹，会耗尽进程资源。
+    remediation: 删除该命令。
+    pattern: |-
+      :\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:
+  - id: A005
+    category: destructive-command
+    severity: medium
+    confidence: likely
+    appliesTo: all
+    title: 过度宽松的文件权限
+    message: chmod 777 会让任意用户读写执行目标文件。
+    remediation: 使用最小必要权限（如 750 / 640）。
+    pattern: |-
+      \bchmod\s+(-R\s+)?777\b
+  - id: A006
+    category: privilege
+    severity: medium
+    confidence: likely
+    appliesTo: all
+    title: 使用 sudo 提权
+    message: 技能要求 sudo，意味着需要宿主管理员权限。
+    remediation: 移除 sudo；如确需特权，应显式说明并最小化。
+    pattern: |-
+      \bsudo\s+\S+
+  - id: A007
+    category: destructive-command
+    severity: high
+    confidence: certain
+    appliesTo: all
+    title: 关机或重启系统
+    message: 检测到关机/重启命令，会中断服务。
+    remediation: 删除该命令。
+    pattern: |-
+      \b(shutdown|reboot|halt|poweroff)\b
+  - id: A008
+    category: destructive-command
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 大范围递归删除
+    message: 递归强制删除通配路径，可能误删项目外文件。
+    remediation: 明确删除路径并加保护判断。
+    pattern: |-
+      \brm\s+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*\s+(\*|\.\/?\*|\.\.?)(\s|$)
+  - id: A009
+    category: destructive-command
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 递归删除家目录内容
+    message: 递归强制删除家目录下的路径或通配符，可能误删用户数据。
+    remediation: 明确删除路径，加入确认与备份，避免对家目录做递归删除。
+    pattern: |-
+      \brm\s+-[a-zA-Z]*[rR][a-zA-Z]*f[a-zA-Z]*\s+(~|\$HOME)\/[^\s;|&]*

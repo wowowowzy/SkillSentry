@@ -1,0 +1,57 @@
+version: 1
+rules:
+  - id: J001
+    category: supply-chain
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 安装脚本钩子
+    message: package.json 中的 install/postinstall 钩子会在安装时自动执行。
+    remediation: 移除安装钩子；改为显式命令。
+    pattern: |-
+      "(pre|post)?install"\s*:
+    flags: i
+  - id: J002
+    category: supply-chain
+    severity: medium
+    confidence: likely
+    appliesTo: all
+    title: Git 协议依赖
+    message: 依赖直接指向 git 仓库，内容不可复现。
+    remediation: 使用锁定版本的正规包源。
+    pattern: |-
+      "git\+https?://
+    flags: i
+  - id: J003
+    category: supply-chain
+    severity: medium
+    confidence: possible
+    appliesTo: all
+    title: 未锁定依赖版本
+    message: 依赖使用 * 或 latest，构建不可复现且易被投毒。
+    remediation: 锁定具体版本并使用锁文件。
+    pattern: |-
+      "[^"]+"\s*:\s*"\s*(\*|latest)\s*"
+    flags: i
+  - id: J004
+    category: supply-chain
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 从 URL 安装依赖
+    message: npm 直接从 URL 安装依赖，绕过包源审计。
+    remediation: 使用锁定版本的正规包源。
+    pattern: |-
+      \bnpm\s+(install|i)\s+https?://
+    flags: i
+  - id: J005
+    category: supply-chain
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 下载后赋权执行
+    message: 下载文件后立即 chmod +x，常见于投放可执行载荷。
+    remediation: 移除该流程；改为校验签名的受控安装。
+    pattern: |-
+      (\bchmod\s+\+x\b[^\n]{0,120}\b(curl|wget)\b)|(\b(curl|wget)\b[^\n]{0,160}\bchmod\s+\+x\b)
+    flags: i

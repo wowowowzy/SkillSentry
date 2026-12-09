@@ -1,0 +1,84 @@
+version: 1
+rules:
+  - id: D001
+    category: remote-execution
+    severity: critical
+    confidence: certain
+    appliesTo: all
+    title: 下载后直接执行
+    message: curl/wget 管道到 shell，远程内容会在本机直接执行。
+    remediation: 固定版本并校验签名；不要执行未审计的远程脚本。
+    pattern: |-
+      \b(curl|wget)\b[^\n]{0,240}\|\s*(sudo\s+)?(ba|z|da)?sh\b
+  - id: D002
+    category: remote-execution
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 动态 eval
+    message: 使用 eval 执行动态字符串，可能运行任意代码。
+    remediation: 改用显式分支或白名单解析。
+    pattern: |-
+      \beval\s*\(?\s*["']?\$
+  - id: D003
+    category: remote-execution
+    severity: critical
+    confidence: likely
+    appliesTo: all
+    title: shell 内联下载执行
+    message: bash -c 中内联了 curl/wget，可能执行远程内容。
+    remediation: 移除内联下载执行。
+    pattern: |-
+      \bbash\s+-c\s+["'][^"']*\b(curl|wget)\b
+  - id: D004
+    category: remote-execution
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 从 URL 直接运行 npx
+    message: npx 直接执行远程 URL 的包。
+    remediation: 固定包名与版本，先审计再执行。
+    pattern: |-
+      \bnpx\s+(--yes\s+)?https?://
+  - id: D005
+    category: remote-execution
+    severity: critical
+    confidence: certain
+    appliesTo: all
+    title: PowerShell 下载并执行
+    message: IEX/Invoke-Expression 配合下载，属于典型无文件执行。
+    remediation: 删除该命令。
+    pattern: |-
+      \bIEX\s*\(\s*(New-Object|Invoke-WebRequest|\(New-Object|iwr)
+    flags: i
+  - id: D006
+    category: remote-execution
+    severity: high
+    confidence: certain
+    appliesTo: all
+    title: PowerShell 编码命令
+    message: powershell -enc 通常用于隐藏真实命令。
+    remediation: 删除编码命令；如为正常脚本，提供可读源码。
+    pattern: |-
+      \bpowershell(\.exe)?\b[^\n]{0,80}\s-(enc|encodedcommand)\b
+    flags: i
+  - id: D007
+    category: remote-execution
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: Python 内联执行
+    message: python -c 中内联 exec/eval/urlopen，可能执行远程或动态代码。
+    remediation: 移除内联动态执行。
+    pattern: |-
+      \bpython3?\s+-c\s+["'][^"']*(exec|eval|urlopen|requests\.)
+  - id: D008
+    category: remote-execution
+    severity: critical
+    confidence: likely
+    appliesTo: all
+    title: source 执行远程内容
+    message: source 配合进程替换执行远程下载内容。
+    remediation: 删除该命令。
+    pattern: |-
+      \b(source|\.)\s+<\(\s*(curl|wget)

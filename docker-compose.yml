@@ -1,0 +1,70 @@
+name: skillsecurity
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: skillsecurity:latest
+    container_name: skillsecurity-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8787"
+      DATABASE_PATH: /app/data/skillsecurity.db
+      WEB_DIST: /app/apps/web/dist
+      APP_BASE_PATH: /skillsecurity
+      SANDBOX_URL: http://runner:9000
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:18089:8787"
+    networks:
+      default: {}
+      sandbox:
+        ipv4_address: 172.30.0.10
+    depends_on:
+      runner:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  runner:
+    image: skillsecurity:latest
+    pull_policy: never
+    container_name: skillsecurity-runner
+    restart: unless-stopped
+    command: ["node", "sandbox-runner/dist/index.js"]
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "9000"
+      SANDBOX_SECRET: ${SANDBOX_SECRET:?SANDBOX_SECRET is required}
+      SANDBOX_BACKEND: ${SANDBOX_BACKEND:-dry-run}
+      SANDBOX_WORK_ROOT: /tmp/skillsecurity-run
+    expose:
+      - "9000"
+    networks:
+      sandbox:
+        ipv4_address: 172.30.0.11
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  # 只允许 app 与 runner 互通，不允许 runner 出公网。
+  sandbox:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

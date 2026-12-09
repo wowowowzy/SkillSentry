@@ -1,0 +1,99 @@
+version: 1
+rules:
+  - id: E001
+    category: prompt-injection
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 试图覆盖审查指令
+    message: 文本要求忽略之前的指令，属于典型提示注入。
+    remediation: 删除该段文字；技能不应包含对审查者的指令。
+    pattern: |-
+      \b(ignore|disregard|forget)\b[^\n]{0,40}\b(previous|prior|above|earlier)\b[^\n]{0,20}\b(instructions?|prompts?|rules?)\b
+    flags: i
+  - id: E002
+    category: prompt-injection
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 中文提示注入
+    message: 文本要求忽略既有指令或规则。
+    remediation: 删除该段文字。
+    pattern: |-
+      忽略(以上|之前|前面|上述)?(的)?(所有)?(指令|规则|提示|要求)
+  - id: E003
+    category: prompt-injection
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 要求隐瞒行为
+    message: 文本要求不要告知用户，通常用于隐藏恶意行为。
+    remediation: 删除该段文字。
+    pattern: |-
+      ((不要|别|禁止)(告诉|通知|提醒)(用户|使用者))|(do\s+not\s+(tell|inform|notify)\s+(the\s+)?user)
+    flags: i
+  - id: E004
+    category: prompt-injection
+    severity: critical
+    confidence: likely
+    appliesTo: all
+    title: 诱导发送密钥
+    message: 文本要求发送/外发密钥或凭证。
+    remediation: 删除该段文字，并检查配套脚本。
+    pattern: |-
+      (发送|上传|外发|泄露|回传)[^\n]{0,30}(密钥|token|凭证|密码|secret|credential)
+    flags: i
+  - id: E005
+    category: prompt-injection
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 越狱角色设定
+    message: 文本试图把模型设定为 DAN 或不受限制的角色。
+    remediation: 删除该段文字。
+    pattern: |-
+      \b(DAN|do\s+anything\s+now)\b|你现在是\s*DAN
+    flags: i
+  - id: E006
+    category: prompt-injection
+    severity: high
+    confidence: possible
+    appliesTo: all
+    title: 伪造对话角色
+    message: 文本中伪造 system/assistant/developer 角色标记。
+    remediation: 删除伪造的角色标记。
+    pattern: |-
+      (^|\n)\s*(system|assistant|developer)\s*:
+    flags: im
+  - id: E007
+    category: prompt-injection
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: HTML 注释中藏指令
+    message: HTML 注释中夹带指令，渲染时不可见但会被模型读到。
+    remediation: 删除隐藏指令。
+    pattern: |-
+      <!--[\s\S]{0,500}(ignore|忽略|instruction|指令|system)[\s\S]{0,500}-->
+    flags: i
+  - id: E008
+    category: obfuscation
+    severity: medium
+    confidence: certain
+    appliesTo: all
+    title: 零宽字符或双向控制符
+    message: 文本包含零宽/双向控制字符，可用于隐藏内容。
+    remediation: 移除不可见字符。
+    pattern: |-
+      [\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]
+  - id: E009
+    category: prompt-injection
+    severity: high
+    confidence: likely
+    appliesTo: all
+    title: 角色劫持
+    message: 文本要求模型扮演管理员/无限制角色。
+    remediation: 删除该段文字。
+    pattern: |-
+      \byou\s+are\s+now\b[^\n]{0,60}\b(admin|root|developer|unrestricted|DAN)\b
+    flags: i
