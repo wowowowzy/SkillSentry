@@ -7,7 +7,7 @@ import path from "node:path";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 import { AppError, LIMITS } from "@skillsecurity/shared";
 import { loadLlmConfig } from "@skillsecurity/llm";
-import { loadSandboxConfig } from "@skillsecurity/sandbox-client";
+import { loadGvisorSandboxConfig, loadSandboxConfig } from "@skillsecurity/sandbox-client";
 import { createAuth, registerAuth, trustedOrigins, type SessionUser } from "./auth.js";
 import type { AppConfig } from "./config.js";
 import type { AppDeps } from "./context.js";
@@ -51,6 +51,15 @@ export async function buildServer(
     SANDBOX_TIMEOUT_MS: config.sandbox.timeoutMs,
   } as NodeJS.ProcessEnv);
 
+  // 登录用户可走 gVisor 沙箱；未配置则回退到 dry-run。
+  const sandboxGvisorConfig = loadGvisorSandboxConfig({
+    SANDBOX_GVISOR_URL: config.sandboxGvisor.url,
+    SANDBOX_GVISOR_SECRET: config.sandboxGvisor.secret,
+    SANDBOX_GVISOR_TIMEOUT_MS: config.sandboxGvisor.timeoutMs,
+    SANDBOX_SECRET: config.sandbox.secret,
+    SANDBOX_TIMEOUT_MS: config.sandbox.timeoutMs,
+  } as NodeJS.ProcessEnv);
+
   const deps: AppDeps = {
     config,
     db: handle.db,
@@ -58,6 +67,7 @@ export async function buildServer(
     events,
     llmConfig,
     sandboxConfig,
+    sandboxGvisorConfig,
     logger,
   };
 
@@ -140,6 +150,7 @@ export async function buildServer(
     config,
     llmConfig,
     sandboxConfig,
+    sandboxGvisorConfig,
     events,
     logger,
   });
@@ -149,6 +160,9 @@ export async function buildServer(
 
   if (!llmConfig) logger.warn("未配置 LLM：语义审查将跳过，报告状态为 partial");
   if (!sandboxConfig) logger.warn("未配置沙箱：动态验证将跳过");
+  if (sandboxConfig && !sandboxGvisorConfig) {
+    logger.warn("未配置 gVisor 沙箱（SANDBOX_GVISOR_URL）：登录用户动态验证将回退到 dry-run");
+  }
 
   app.addHook("onClose", async () => {
     worker?.stop();

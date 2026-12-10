@@ -18,6 +18,7 @@ services:
       WEB_DIST: /app/apps/web/dist
       APP_BASE_PATH: /skillsecurity
       SANDBOX_URL: http://runner:9000
+      SANDBOX_GVISOR_URL: http://runner-gvisor:9000
     volumes:
       - ./data:/app/data
     ports:
@@ -59,6 +60,46 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+
+  # 登录用户专用：gVisor（runsc）真实执行。访客始终走上面的 dry-run runner。
+  # 需要宿主机已安装 runsc 并准备好 rootfs；用 `docker compose --profile gvisor up -d` 启动。
+  # 同机特权容器不是强隔离边界：runner 被攻破仍可能影响宿主机，生产启用前请评估。
+  runner-gvisor:
+    profiles: ["gvisor"]
+    image: skillsecurity:latest
+    pull_policy: never
+    container_name: skillsecurity-runner-gvisor
+    restart: unless-stopped
+    command: ["node", "sandbox-runner/dist/index.js"]
+    user: "0:0"
+    cgroup: host
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "9000"
+      SANDBOX_SECRET: ${SANDBOX_SECRET:?SANDBOX_SECRET is required}
+      SANDBOX_BACKEND: runsc
+      SANDBOX_ROOTFS: /opt/skillsecurity/rootfs
+      SANDBOX_WORK_ROOT: /var/lib/skillsecurity/run
+      SANDBOX_RUNSC_PATH: /usr/local/gvisor/runsc
+    expose:
+      - "9000"
+    networks:
+      sandbox:
+        ipv4_address: 172.30.0.12
+    cap_add:
+      - SYS_ADMIN
+      - SYS_PTRACE
+      - SYS_CHROOT
+    security_opt:
+      - seccomp=unconfined
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /usr/local/gvisor:/usr/local/gvisor:ro
+      - /opt/skillsecurity/rootfs:/opt/skillsecurity/rootfs:ro
+      - /var/lib/skillsecurity/run:/var/lib/skillsecurity/run
+    pids_limit: 512
+    mem_limit: 1g
 
 networks:
   # 只允许 app 与 runner 互通，不允许 runner 出公网。

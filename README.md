@@ -92,7 +92,8 @@ curl -s http://127.0.0.1:18089/api/health
 ```
 
 - `app`：监听容器内 `8787`，宿主机只绑定 `127.0.0.1:18089`，由 Nginx/宝塔反代到 HTTPS 域名或子路径。
-- `runner`：仅内网 `9000`，不映射端口；`SANDBOX_BACKEND=dry-run` 时只做 fail closed，不执行脚本。真实执行需要宿主机具备 gVisor `runsc` 与只读 rootfs。临时验证可使用 `docker-compose.gvisor.yml` 覆盖文件，验证完成后务必恢复默认 `docker compose up -d runner`。
+- `runner`：访客专用，仅内网 `9000`，不映射端口，`SANDBOX_BACKEND=dry-run`，只做 fail closed，不执行脚本。
+- `runner-gvisor`：登录用户专用，`SANDBOX_BACKEND=runsc`，需要宿主机已安装 gVisor `runsc` 与只读 rootfs；未启用 profile 时登录用户会自动回退到 dry-run。
 - SQLite 挂载在 `./data`，容器重建不丢数据。
 - 子路径部署（如 `https://wowowzy.art/skillsecurity/`）：`.env` 设置 `WEB_ORIGIN=https://wowowzy.art`、`APP_BASE_PATH=/skillsecurity`；构建时 Vite 使用 `VITE_BASE=/skillsecurity/`（Dockerfile 已内置）。Nginx 需把 `/skillsecurity/api/` 反代到容器 `/api/`，其余 `/skillsecurity/` 反代到容器 `/`。
 - GitHub OAuth 回调填 `https://<域名><APP_BASE_PATH>/api/auth/callback/github`，例如 `https://wowowzy.art/skillsecurity/api/auth/callback/github`。
@@ -100,12 +101,12 @@ curl -s http://127.0.0.1:18089/api/health
 
 ### Docker 网络隔离
 
-`app` 同时接入默认网络和内部网络 `sandbox`，`runner` 只接入 `sandbox`：
+`app` 同时接入默认网络和内部网络 `sandbox`，`runner` 与 `runner-gvisor` 只接入 `sandbox`：
 
 - `sandbox` 使用 `internal: true`，runner 没有公网出口；
-- app 通过 `172.30.0.10` 访问 runner `172.30.0.11:9000`；
+- app 通过 `172.30.0.10` 访问 runner `172.30.0.11:9000` 与 runner-gvisor `172.30.0.12:9000`；
 - runner 不能主动访问 app 或外网；
-- 宿主机用 `deploy/netguard` 在 runner 的网络命名空间里丢弃 `OUTPUT` 新连接，只允许它响应 app 的请求。
+- 宿主机用 `deploy/netguard` 在 runner 的网络命名空间里丢弃 `OUTPUT` 新连接，只允许它响应 app 的请求（脚本会同时处理两个 runner 容器）。
 
 安装 netguard：
 
@@ -120,19 +121,20 @@ systemctl start skillsecurity-netguard.service
 
 注意：这是网络层限制，不是针对已拿到 runner root 的攻击者的强隔离；它主要阻止 runner 误连、横向访问 app 和访问公网。
 
-### 临时 gVisor 验证（同机，不要长期开启）
+### gVisor 沙箱（登录用户）
 
-同机特权容器不是强隔离边界，仅用于验证执行链路和行为采集：
+访客始终走 dry-run；登录用户在配置了 gVisor 时会真实执行脚本。同机特权容器不是强隔离边界，启用前请评估：
 
 ```bash
-# 1. 宿主机安装 runsc，并准备只读 rootfs
-# 2. 启动带最小能力的 runner
-docker compose -f docker-compose.yml -f docker-compose.gvisor.yml up -d runner
-# 3. 验证完成后恢复 dry-run
-docker compose up -d runner
+# 1. 宿主机安装 runsc，并准备只读 rootfs（/opt/skillsecurity/rootfs）
+# 2. 启动两个 runner（gvisor 走 profile）
+docker compose --profile gvisor up -d
+# 3. 确认 app 的 SANDBOX_GVISOR_URL 指向 http://runner-gvisor:9000
+curl -s http://127.0.0.1:18089/api/health
 ```
 
-`docker-compose.gvisor.yml` 使用 runner root + `SYS_ADMIN/SYS_PTRACE/SYS_CHROOT` + host cgroup + `/opt/skillsecurity/rootfs`。
+未启用 profile 或未配置 `SANDBOX_GVISOR_URL` 时，登录用户会自动回退到 dry-run，报告里动态执行会标记为未执行。
+`runner-gvisor` 使用 root + `SYS_ADMIN/SYS_PTRACE/SYS_CHROOT` + host cgroup + `/opt/skillsecurity/rootfs`。
 被扫描脚本仍运行在 gVisor 内部（uid 65534、只读 rootfs、默认断网）；但若 gVisor 或 runner 被攻破，宿主机仍可能受影响。
 长期真实执行建议把 sandbox-runner 放到独立机器/VM，而不是与主站同机。
 
@@ -216,7 +218,8 @@ node packages/core/scripts/build-rules.mjs
 | `LLM_BASE_URL` / `LLM_MODEL` | 覆盖 provider 预设；`custom` 时必填 |
 | `LLM_TIMEOUT_MS` | 单次模型调用超时，默认 20000 |
 | `LLM_MOCK` | `true` 时不发真实请求，仅跑通链路 |
-| `SANDBOX_URL` / `SANDBOX_SECRET` | 沙箱服务地址与 HMAC 密钥；不配则跳过动态执行 |
+| `SANDBOX_URL` / `SANDBOX_SECRET` | 访客沙箱（dry-run）地址与 HMAC 密钥；不配则跳过动态执行 |
+| `SANDBOX_GVISOR_URL` / `SANDBOX_GVISOR_SECRET` | 登录用户专用 gVisor 沙箱地址与密钥；`_SECRET` 缺省复用 `SANDBOX_SECRET`。不配则登录用户回退到 dry-run |
 | `SANDBOX_BACKEND` | runner 侧 `runsc`（真实执行）或 `dry-run`（一律 fail closed） |
 | `GIT_ALLOW_LOOPBACK_HOSTS` | 逗号分隔的主机白名单，允许其解析到 `127.0.0.1`（本地 Git 加速器如 FastGithub）。只放宽回环，内网段仍拒绝 |
 | `GIT_ALLOWED_HOSTS` | Git 克隆域名白名单，默认 `github.com,gitlab.com,gitee.com,bitbucket.org`；设为 `*` 关闭限制（不建议） |
@@ -266,7 +269,7 @@ node sandbox-runner/dist/index.js
 2. 准备一个最小 rootfs（含 `bash`/`python3`/`node` 中实际需要的解释器），路径由 `SANDBOX_ROOTFS` 指定。runner 每次运行会复制一份到独立的临时目录，写入 workspace 与诱饵文件，再以只读 rootfs 启动。
 3. `SANDBOX_WORK_ROOT` 建议放在 tmpfs 或可安全清空的专用目录。
 4. API 与沙箱机网络隔离；沙箱机不存放任何真实密钥。
-5. `SANDBOX_BACKEND=dry-run` 时不会执行任何代码，总是返回 `failed`（fail closed），仅用于本地调试。
+5. `SANDBOX_BACKEND=dry-run` 时不会执行任何代码，总是返回 `failed`（fail closed）：访客默认走 dry-run，登录用户在未配置 `SANDBOX_GVISOR_URL` 时也回退到 dry-run。
 
 OCI 安全配置由代码生成（`sandbox-runner/src/oci.ts`）：非 root、drop all caps、`noNewPrivileges`、只读 rootfs、pids/内存/CPU 限额、seccomp 拒绝 `mount`/`ptrace`/`bpf`/`kexec` 等危险 syscall；网络由 `runsc --network=none` 关闭。
 

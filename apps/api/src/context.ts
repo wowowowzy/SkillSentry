@@ -13,5 +13,6 @@ export type AppDeps = {
   events: ScanEvents;
   llmConfig: LlmConfig | null;
   sandboxConfig: SandboxConfig | null;
+  sandboxGvisorConfig: SandboxConfig | null;
   logger: Logger;
 };

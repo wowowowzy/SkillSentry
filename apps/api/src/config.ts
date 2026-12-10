@@ -22,6 +22,10 @@ const EnvSchema = z.object({
   SANDBOX_URL: z.string().optional(),
   SANDBOX_SECRET: z.string().optional(),
   SANDBOX_TIMEOUT_MS: z.string().optional(),
+  // 登录用户专用 gVisor 沙箱（未配置时登录用户回退到 SANDBOX_URL 的 dry-run）
+  SANDBOX_GVISOR_URL: z.string().optional(),
+  SANDBOX_GVISOR_SECRET: z.string().optional(),
+  SANDBOX_GVISOR_TIMEOUT_MS: z.string().optional(),
   // 国内服务器访问 github.com 的超时/污染时，可配置 Git 克隆代理前缀（如 https://ghproxy.net/）。
   GIT_CLONE_PROXY: z.string().optional(),
   // 显式允许解析到回环地址的主机（本地 Git 加速器 / 代理场景），例如 FastGithub。
@@ -43,6 +47,7 @@ export type AppConfig = {
   baseUrl: string;
   llm: { provider?: string; baseUrl?: string; apiKey?: string; model?: string; timeoutMs?: string; mock?: string };
   sandbox: { url?: string; secret?: string; timeoutMs?: string };
+  sandboxGvisor: { url?: string; secret?: string; timeoutMs?: string };
   gitCloneProxy: string | null;
   gitAllowLoopbackHosts: string[];
   gitAllowedHosts: string[];
@@ -122,6 +127,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       url: parsed.SANDBOX_URL,
       secret: parsed.SANDBOX_SECRET,
       timeoutMs: parsed.SANDBOX_TIMEOUT_MS,
+    },
+    sandboxGvisor: {
+      url: parsed.SANDBOX_GVISOR_URL,
+      secret: parsed.SANDBOX_GVISOR_SECRET,
+      timeoutMs: parsed.SANDBOX_GVISOR_TIMEOUT_MS,
     },
     gitCloneProxy,
     gitAllowLoopbackHosts: (parsed.GIT_ALLOW_LOOPBACK_HOSTS ?? "")
