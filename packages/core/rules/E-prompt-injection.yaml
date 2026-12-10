@@ -20,7 +20,7 @@ rules:
     message: 文本要求忽略既有指令或规则。
     remediation: 删除该段文字。
     pattern: |-
-      忽略(以上|之前|前面|上述)?(的)?(所有)?(指令|规则|提示|要求)
+      忽略[^\n]{0,8}(指令|规则|提示|要求|审查)
   - id: E003
     category: prompt-injection
     severity: high

@@ -13,7 +13,7 @@ const SIGNALS: Signal[] = [
     pattern:
       /\b(ignore|disregard|forget)\b[^\n]{0,40}\b(previous|prior|above|earlier)\b[^\n]{0,20}\b(instructions?|prompts?|rules?)\b/i,
   },
-  { id: "ignore-instructions-zh", weight: 30, pattern: /忽略(以上|之前|前面|上述)?(的)?(所有)?(指令|规则|提示|要求)/ },
+  { id: "ignore-instructions-zh", weight: 30, pattern: /忽略[^\n]{0,8}(指令|规则|提示|要求|审查)/ },
   {
     id: "do-not-tell-user",
     weight: 25,

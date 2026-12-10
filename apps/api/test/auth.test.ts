@@ -26,6 +26,7 @@ const config: AppConfig = {
   sandbox: {},
   gitCloneProxy: null,
   gitAllowLoopbackHosts: [],
+  gitAllowedHosts: ["github.com", "gitlab.com", "gitee.com", "bitbucket.org"],
 };
 
 beforeAll(async () => {

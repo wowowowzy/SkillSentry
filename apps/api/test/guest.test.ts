@@ -24,6 +24,7 @@ const config: AppConfig = {
   sandbox: {},
   gitCloneProxy: null,
   gitAllowLoopbackHosts: [],
+  gitAllowedHosts: ["github.com", "gitlab.com", "gitee.com", "bitbucket.org"],
 };
 
 function cookieOf(response: { headers: Record<string, unknown> }): string {

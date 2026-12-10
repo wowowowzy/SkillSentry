@@ -31,6 +31,10 @@ export const LIMITS = {
   GUEST_RETENTION_DAYS: 3,
   /** 每 IP 每小时限流 */
   RATE_LIMIT_PER_HOUR: 60,
+  /** 解释器（LLM）每 IP 每小时上限 */
+  EXPLAIN_PER_HOUR: 20,
+  /** 单份报告每天可请求解释的次数上限 */
+  EXPLAIN_PER_REPORT_DAILY: 10,
   /** 报告最多 findings 数 */
   MAX_FINDINGS: 200,
   /** Analyzer 最多 observations 数 */

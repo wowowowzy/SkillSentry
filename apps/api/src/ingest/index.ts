@@ -308,28 +308,64 @@ export function isLoopbackProxyAllowed(
   return addresses.every((item) => isLoopbackAddress(item.address));
 }
 
-/** 解析域名并确认所有地址都是公网地址，防 DNS rebinding 指向内网。 */
-async function assertPublicResolution(
+export type ResolvedAddress = { address: string; family: number };
+
+/**
+ * 解析域名并确认所有地址都是公网地址，返回已校验的地址。
+ * 调用方必须用返回值建立连接（DNS pinning），否则「先校验、后解析」仍可被 DNS rebinding 绕过。
+ */
+export async function resolvePublicHost(
   url: URL,
-  options: { allowLoopbackHosts?: string[]; onRelaxed?: (hostname: string) => void } = {},
-): Promise<void> {
+  options: {
+    allowLoopbackHosts?: string[];
+    onRelaxed?: (hostname: string) => void;
+    errorScope?: "git" | "url";
+  } = {},
+): Promise<ResolvedAddress[]> {
+  const scope = options.errorScope ?? "url";
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
   if (PRIVATE_HOST.test(hostname) || hostname.endsWith(".internal")) {
-    throw new AppError("FORBIDDEN", "不允许克隆内网或元数据地址");
+    throw new AppError(
+      "FORBIDDEN",
+      scope === "git" ? "不允许克隆内网或元数据地址" : "不允许访问内网或元数据地址",
+    );
   }
-  let addresses: { address: string }[];
+  let addresses: ResolvedAddress[];
   try {
     addresses = await dns.lookup(hostname, { all: true });
   } catch {
-    throw new AppError("INVALID_INPUT", "无法解析 Git 域名");
+    throw new AppError("INVALID_INPUT", scope === "git" ? "无法解析 Git 域名" : "无法解析域名");
   }
   const isPublic = addresses.length > 0 && addresses.every((item) => !isPrivateAddress(item.address));
-  if (isPublic) return;
+  if (isPublic) return addresses;
   if (isLoopbackProxyAllowed(hostname, addresses, options.allowLoopbackHosts ?? [])) {
     options.onRelaxed?.(hostname);
-    return;
+    return addresses;
   }
-  throw new AppError("FORBIDDEN", "Git 域名解析到了内网地址");
+  throw new AppError(
+    "FORBIDDEN",
+    scope === "git" ? "Git 域名解析到了内网地址" : "域名解析到了内网地址",
+  );
+}
+
+const DEFAULT_GIT_ALLOWED_HOSTS = ["github.com", "gitlab.com", "gitee.com", "bitbucket.org"];
+
+export function defaultGitAllowedHosts(): string[] {
+  return [...DEFAULT_GIT_ALLOWED_HOSTS];
+}
+
+/**
+ * Git 克隆由 git/curl 自己解析 DNS，无法钉住 IP，因此退化为域名白名单：
+ * 白名单域名的 DNS 不受攻击者控制，能消除 rebinding 与「重定向到内网」两条路径。
+ */
+export function assertGitHostAllowed(hostname: string, allowedHosts: string[]): void {
+  if (allowedHosts.length === 0) return;
+  const host = hostname.toLowerCase();
+  if (allowedHosts.some((entry) => host === entry || host.endsWith(`.${entry}`))) return;
+  throw new AppError(
+    "FORBIDDEN",
+    "不允许从该域名克隆仓库；如确需使用，请在 GIT_ALLOWED_HOSTS 中配置",
+  );
 }
 
 export function assertGitUrl(raw: string): URL {
@@ -354,7 +390,7 @@ export function assertGitUrl(raw: string): URL {
 /** 通用公网 URL 校验：协议、凭据、内网地址与 DNS 解析结果。 */
 export async function assertPublicHttpUrl(raw: string): Promise<URL> {
   const url = assertGitUrl(raw);
-  await assertPublicResolution(url);
+  await resolvePublicHost(url);
   return url;
 }
 
@@ -413,17 +449,20 @@ export async function ingestGit(
     allowLoopbackHosts?: string[];
     onLoopbackRelaxed?: (hostname: string) => void;
     cloneProxy?: string | null;
+    allowedHosts?: string[];
   } = {},
 ): Promise<IngestResult> {
   const url = assertGitUrl(rawUrl);
-  await assertPublicResolution(url, {
+  assertGitHostAllowed(url.hostname, options.allowedHosts ?? DEFAULT_GIT_ALLOWED_HOSTS);
+  await resolvePublicHost(url, {
     allowLoopbackHosts: options.allowLoopbackHosts,
     onRelaxed: options.onLoopbackRelaxed,
+    errorScope: "git",
   });
   const cloneUrl = applyGitCloneProxy(url, options.cloneProxy ?? null);
   if (cloneUrl.toString() !== url.toString()) {
     // 代理节点同样必须是公网地址，避免把 Git 请求引向内网。
-    await assertPublicResolution(cloneUrl);
+    await resolvePublicHost(cloneUrl);
   }
   const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), "skillsecurity-git-"));
   const target = path.join(workRoot, "repo");
@@ -437,6 +476,8 @@ export async function ingestGit(
         `core.hooksPath=${hooks}`,
         "-c",
         "core.symlinks=false",
+        "-c",
+        "http.followRedirects=false",
         "clone",
         "--depth",
         "1",

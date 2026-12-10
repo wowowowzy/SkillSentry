@@ -411,6 +411,30 @@ export function registerScanRoutes(app: FastifyInstance, deps: AppDeps): void {
     const body = z.object({ question: z.string().trim().min(1).max(2000) }).strict().parse(request.body);
     const report = parseReport(row);
 
+    // 解释器会调用 LLM，必须有独立限流：按 IP 每小时、按报告每天各设上限。
+    const ipRate = checkRateLimit(
+      deps.sqlite,
+      `explain:${request.ip}`,
+      LIMITS.EXPLAIN_PER_HOUR,
+      60 * 60 * 1000,
+    );
+    if (!ipRate.allowed) {
+      throw new AppError("RATE_LIMITED", "解释请求过于频繁，请稍后再试", ipRate.retryAfter);
+    }
+    const reportRate = checkRateLimit(
+      deps.sqlite,
+      `explain-report:${id}`,
+      LIMITS.EXPLAIN_PER_REPORT_DAILY,
+      24 * 60 * 60 * 1000,
+    );
+    if (!reportRate.allowed) {
+      throw new AppError(
+        "RATE_LIMITED",
+        "该报告的解释次数已达上限，请新开一次扫描",
+        reportRate.retryAfter,
+      );
+    }
+
     const hasInjection =
       report.findings.some((finding) => finding.category === "prompt-injection") ||
       (report.coverage.notes ?? "").includes("注入");

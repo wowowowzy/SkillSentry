@@ -326,6 +326,7 @@ export function createRunner(deps: RunnerDeps) {
       if (!scan.sourceRef) throw new Error("Git 来源为空");
       const ingested = await ingestGit(scan.sourceRef, {
         allowLoopbackHosts: config.gitAllowLoopbackHosts,
+        allowedHosts: config.gitAllowedHosts,
         cloneProxy: config.gitCloneProxy,
         onLoopbackRelaxed: (hostname) =>
           logger.warn(

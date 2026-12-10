@@ -2,7 +2,8 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { AppError, LIMITS } from "@skillsecurity/shared";
-import { assertPublicHttpUrl, ingestZip, type IngestResult } from "./index.js";
+import { ingestZip, type IngestResult } from "./index.js";
+import { fetchPublicBuffer } from "./pinned-fetch.js";
 
 const SKILLHUB_SPEC = /@([A-Za-z0-9][A-Za-z0-9_.-]{0,63})\/([A-Za-z0-9][A-Za-z0-9_.-]{0,63})/;
 const URL_RE = /https?:\/\/[^\s"'<>)\]]+/gi;
@@ -50,66 +51,28 @@ async function fetchBuffer(
   maxBytes: number,
   accept: "document" | "archive",
 ): Promise<{ buffer: Buffer; url: URL; filename: string }> {
-  let url = await assertPublicHttpUrl(rawUrl);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    for (let redirects = 0; redirects <= 3; redirects += 1) {
-      const response = await fetch(url, {
-        redirect: "manual",
-        signal: controller.signal,
-        headers: { "user-agent": "SkillSecurity/0.1.0" },
-      });
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get("location");
-        if (!location) throw new AppError("UNPROCESSABLE", "远程资源重定向缺少 Location");
-        url = await assertPublicHttpUrl(new URL(location, url).toString());
-        continue;
-      }
-      if (!response.ok) {
-        throw new AppError("UNPROCESSABLE", `远程资源下载失败（HTTP ${response.status}）`);
-      }
-      if (accept === "document") {
-        const type = (response.headers.get("content-type") ?? "").toLowerCase();
-        if (
-          type &&
-          !type.includes("text/") &&
-          !type.includes("json") &&
-          !type.includes("markdown") &&
-          !type.includes("octet-stream")
-        ) {
-          throw new AppError("UNPROCESSABLE", "安装说明不是可读取的文本资源");
-        }
-      }
-      const length = Number(response.headers.get("content-length") ?? "0");
-      if (Number.isFinite(length) && length > maxBytes) {
-        throw new AppError("TOO_LARGE", "远程资源超过大小限制");
-      }
-      const buffer = Buffer.from(await response.arrayBuffer());
-      if (buffer.length > maxBytes) throw new AppError("TOO_LARGE", "远程资源超过大小限制");
-      if (buffer.length === 0) throw new AppError("UNPROCESSABLE", "远程资源为空");
-      const disposition = response.headers.get("content-disposition") ?? "";
-      const filename =
-        /filename="?([^";]+)"?/i.exec(disposition)?.[1] ??
-        path.basename(url.pathname) ??
-        "download.zip";
-      return { buffer, url, filename };
+  const response = await fetchPublicBuffer(rawUrl, {
+    maxBytes,
+    timeoutMs: FETCH_TIMEOUT_MS,
+  });
+  const contentType = String(response.headers["content-type"] ?? "").toLowerCase();
+  if (accept === "document") {
+    if (
+      contentType &&
+      !contentType.includes("text/") &&
+      !contentType.includes("json") &&
+      !contentType.includes("markdown") &&
+      !contentType.includes("octet-stream")
+    ) {
+      throw new AppError("UNPROCESSABLE", "安装说明不是可读取的文本资源");
     }
-    throw new AppError("UNPROCESSABLE", "远程资源重定向次数过多");
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    if (error instanceof Error && error.name === "AbortError") {
-      throw new AppError("UNPROCESSABLE", "远程资源下载超时");
-    }
-    throw new AppError(
-      "UNPROCESSABLE",
-      error instanceof Error
-        ? `远程资源下载失败：${error.message.slice(0, 200)}`
-        : "远程资源下载失败",
-    );
-  } finally {
-    clearTimeout(timer);
   }
+  const disposition = String(response.headers["content-disposition"] ?? "");
+  const filename =
+    /filename="?([^";]+)"?/i.exec(disposition)?.[1] ??
+    path.basename(response.url.pathname) ??
+    "download.zip";
+  return { buffer: response.buffer, url: response.url, filename };
 }
 
 async function ingestDownloadedZip(

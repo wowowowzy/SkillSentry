@@ -13,6 +13,7 @@ import type { AppConfig } from "./config.js";
 import type { AppDeps } from "./context.js";
 import { openDatabase } from "./db/client.js";
 import { registerErrorHandler } from "./http/errors.js";
+import { registerSecurityHeaders } from "./http/security-headers.js";
 import { createLogger } from "./logger.js";
 import { ScanEvents } from "./pipeline/events.js";
 import { startWorker } from "./pipeline/queue.js";
@@ -83,6 +84,7 @@ export async function buildServer(
   });
 
   registerErrorHandler(app);
+  registerSecurityHeaders(app);
   const auth = createAuth(config, handle.sqlite);
   if (auth) {
     // better-auth 自带 user/session/account/verification 表，首次启动时创建。

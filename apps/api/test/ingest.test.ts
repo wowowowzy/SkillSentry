@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "@skillsecurity/shared";
 import {
+  assertGitHostAllowed,
   assertGitUrl,
   applyGitCloneProxy,
   ingestGit,
@@ -9,6 +10,7 @@ import {
   ingestZip,
   isLoopbackProxyAllowed,
 } from "../src/ingest/index.js";
+import { fetchPublicBuffer } from "../src/ingest/pinned-fetch.js";
 
 /** 最小 ZIP 写入器（仅 store 方式），用于构造攻击/正常样本。 */
 function crc32(buffer: Buffer): number {
@@ -163,5 +165,36 @@ describe("ingest", () => {
     expect(applyGitCloneProxy(github, null).toString()).toBe(github.toString());
     const gitee = new URL("https://gitee.com/a/b.git");
     expect(applyGitCloneProxy(gitee, "https://ghproxy.net/").toString()).toBe(gitee.toString());
+  });
+
+  it("Git 克隆域名白名单默认只放行主流代码托管", () => {
+    const allowed = ["github.com", "gitlab.com", "gitee.com"];
+    expect(() => assertGitHostAllowed("github.com", allowed)).not.toThrow();
+    expect(() => assertGitHostAllowed("gist.github.com", allowed)).not.toThrow();
+    expect(() => assertGitHostAllowed("evil.example", allowed)).toThrow(AppError);
+    expect(() => assertGitHostAllowed("github.com.evil.example", allowed)).toThrow(AppError);
+    // 空列表表示显式关闭白名单
+    expect(() => assertGitHostAllowed("evil.example", [])).not.toThrow();
+  });
+
+  it("非白名单 Git 主机在解析与克隆前就被拒绝", async () => {
+    await expect(
+      ingestGit("https://evil.example/a/b.git", { allowedHosts: ["github.com"] }),
+    ).rejects.toThrow(AppError);
+  });
+
+  it("远程下载拒绝回环与元数据地址", async () => {
+    await expect(
+      fetchPublicBuffer("http://127.0.0.1/a.zip", { maxBytes: 1024, timeoutMs: 1000 }),
+    ).rejects.toThrow(AppError);
+    await expect(
+      fetchPublicBuffer("http://169.254.169.254/latest/meta-data", {
+        maxBytes: 1024,
+        timeoutMs: 1000,
+      }),
+    ).rejects.toThrow(AppError);
+    await expect(
+      fetchPublicBuffer("file:///etc/passwd", { maxBytes: 1024, timeoutMs: 1000 }),
+    ).rejects.toThrow(AppError);
   });
 });

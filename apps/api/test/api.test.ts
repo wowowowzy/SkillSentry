@@ -26,6 +26,7 @@ beforeAll(async () => {
     sandbox: {},
     gitCloneProxy: null,
     gitAllowLoopbackHosts: [],
+    gitAllowedHosts: ["github.com", "gitlab.com", "gitee.com", "bitbucket.org"],
   };
   app = await buildServer(config, {
     testUser: {
@@ -234,5 +235,41 @@ describe("api", () => {
       payload: { type: "text", text: "" },
     });
     expect(response.statusCode).toBe(400);
+  });
+
+  it("响应带基础安全头", async () => {
+    const response = await app.inject({ method: "GET", url: "/api/health" });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers["x-frame-options"]).toBe("DENY");
+    expect(response.headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(String(response.headers["content-security-policy"])).toContain("frame-ancestors 'none'");
+    expect(String(response.headers["content-security-policy"])).toContain("script-src 'self'");
+    expect(response.headers["permissions-policy"]).toContain("camera=()");
+  });
+
+  it("解释器有每报告次数上限", async () => {
+    const conversationId = await createConversation();
+    const create = await app.inject({
+      method: "POST",
+      url: `/api/conversations/${conversationId}/messages`,
+      payload: { type: "text", text: "# 说明\n\n普通技能描述。\n" },
+    });
+    expect(create.statusCode).toBe(202);
+    const { scanId } = create.json<{ scanId: string }>();
+    await waitForScan(scanId);
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i += 1) {
+      const response = await app.inject({
+        method: "POST",
+        url: `/api/scans/${scanId}/explain`,
+        payload: { question: "为什么扣分？" },
+      });
+      statuses.push(response.statusCode);
+    }
+    // 前 10 次进入 LLM 分支（测试未配置 LLM → 422），第 11 次被报告级限流拦截。
+    expect(statuses.slice(0, 10).every((code) => code === 422)).toBe(true);
+    expect(statuses[10]).toBe(429);
   });
 });

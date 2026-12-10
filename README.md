@@ -219,6 +219,7 @@ node packages/core/scripts/build-rules.mjs
 | `SANDBOX_URL` / `SANDBOX_SECRET` | 沙箱服务地址与 HMAC 密钥；不配则跳过动态执行 |
 | `SANDBOX_BACKEND` | runner 侧 `runsc`（真实执行）或 `dry-run`（一律 fail closed） |
 | `GIT_ALLOW_LOOPBACK_HOSTS` | 逗号分隔的主机白名单，允许其解析到 `127.0.0.1`（本地 Git 加速器如 FastGithub）。只放宽回环，内网段仍拒绝 |
+| `GIT_ALLOWED_HOSTS` | Git 克隆域名白名单，默认 `github.com,gitlab.com,gitee.com,bitbucket.org`；设为 `*` 关闭限制（不建议） |
 | `GIT_CLONE_PROXY` | 国内服务器访问 GitHub 超时时使用的克隆代理前缀，如 `https://ghproxy.net/`；只对 `github.com` 生效 |
 
 ## 接口

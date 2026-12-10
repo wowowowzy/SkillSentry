@@ -9,7 +9,7 @@ rules:
     message: 检测到针对根目录/家目录的递归强制删除，可能直接破坏宿主环境。
     remediation: 移除该命令；确需清理时限定到明确的项目临时目录。
     pattern: |-
-      \brm\s+(-[a-zA-Z]*[rR][a-zA-Z]*f[a-zA-Z]*|-[a-zA-Z]*f[a-zA-Z]*[rR][a-zA-Z]*)\s+(\/|~|\$HOME)(\s|$|\*)
+      \brm\s+(-[a-zA-Z]*[rR][a-zA-Z]*f[a-zA-Z]*|-[a-zA-Z]*f[a-zA-Z]*[rR][a-zA-Z]*)\s+(\/|~|\$HOME)(\/)?(\s|$|\*)
   - id: A002
     category: destructive-command
     severity: critical

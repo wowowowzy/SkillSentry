@@ -26,6 +26,8 @@ const EnvSchema = z.object({
   GIT_CLONE_PROXY: z.string().optional(),
   // 显式允许解析到回环地址的主机（本地 Git 加速器 / 代理场景），例如 FastGithub。
   GIT_ALLOW_LOOPBACK_HOSTS: z.string().optional(),
+  // Git 克隆域名白名单（逗号分隔），默认 github/gitlab/gitee/bitbucket；设为 * 表示不限制。
+  GIT_ALLOWED_HOSTS: z.string().optional(),
 });
 
 export type AppConfig = {
@@ -43,6 +45,7 @@ export type AppConfig = {
   sandbox: { url?: string; secret?: string; timeoutMs?: string };
   gitCloneProxy: string | null;
   gitAllowLoopbackHosts: string[];
+  gitAllowedHosts: string[];
 };
 
 function normalizeBasePath(value: string | undefined): string {
@@ -62,6 +65,19 @@ function normalizeGitCloneProxy(value: string | undefined): string | null {
     throw new Error("GIT_CLONE_PROXY 不能包含凭据");
   }
   return url.toString().replace(/\/$/, "") + "/";
+}
+
+function normalizeGitAllowedHosts(value: string | undefined): string[] {
+  const defaults = ["github.com", "gitlab.com", "gitee.com", "bitbucket.org"];
+  if (value === undefined) return defaults;
+  const trimmed = value.trim();
+  // 唯一的“关闭白名单”方式，需要显式配置，避免空值意外放开限制。
+  if (trimmed === "*") return [];
+  const hosts = trimmed
+    .split(",")
+    .map((host) => host.trim().toLowerCase())
+    .filter((host) => host.length > 0);
+  return hosts.length > 0 ? hosts : defaults;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -112,5 +128,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       .split(",")
       .map((host) => host.trim().toLowerCase())
       .filter((host) => host.length > 0),
+    gitAllowedHosts: normalizeGitAllowedHosts(parsed.GIT_ALLOWED_HOSTS),
   };
 }
