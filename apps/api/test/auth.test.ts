@@ -24,7 +24,6 @@ const config: AppConfig = {
   baseUrl: "http://localhost:5173",
   llm: {},
   sandbox: {},
-  sandboxGvisor: {},
   gitCloneProxy: null,
   gitAllowLoopbackHosts: [],
   gitAllowedHosts: ["github.com", "gitlab.com", "gitee.com", "bitbucket.org"],

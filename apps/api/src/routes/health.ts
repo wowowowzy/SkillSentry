@@ -8,7 +8,6 @@ export function registerHealthRoutes(app: FastifyInstance, deps: AppDeps): void 
     time: new Date().toISOString(),
     llm: deps.llmConfig ? deps.llmConfig.model : null,
     sandbox: deps.sandboxConfig ? "configured" : "disabled",
-    sandboxGvisor: deps.sandboxGvisorConfig ? "configured" : "disabled",
     github: deps.config.github !== null,
     webOrigin: deps.config.webOrigin,
   }));

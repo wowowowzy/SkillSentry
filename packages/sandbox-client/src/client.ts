@@ -27,24 +27,6 @@ export function loadSandboxConfig(env: NodeJS.ProcessEnv = process.env): Sandbox
   return parsed.success ? parsed.data : null;
 }
 
-/**
- * 登录用户专用的 gVisor 沙箱端点。未配置时返回 null，调用方应回退到普通沙箱（dry-run）。
- * 密钥默认复用 SANDBOX_SECRET，也可用 SANDBOX_GVISOR_SECRET 单独下发。
- */
-export function loadGvisorSandboxConfig(
-  env: NodeJS.ProcessEnv = process.env,
-): SandboxConfig | null {
-  const url = env.SANDBOX_GVISOR_URL;
-  const secret = env.SANDBOX_GVISOR_SECRET ?? env.SANDBOX_SECRET;
-  if (!url || !secret) return null;
-  const parsed = SandboxConfigSchema.safeParse({
-    url,
-    secret,
-    timeoutMs: Number(env.SANDBOX_GVISOR_TIMEOUT_MS ?? env.SANDBOX_TIMEOUT_MS ?? 35_000),
-  });
-  return parsed.success ? parsed.data : null;
-}
-
 export class SandboxUnavailableError extends Error {
   constructor(message: string) {
     super(message);

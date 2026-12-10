@@ -50,14 +50,12 @@ import {
 } from "../db/schema.js";
 import { findCachedReport } from "../services/cache.js";
 import type { ScanEvents } from "./events.js";
-import { selectSandboxConfig } from "./sandbox-select.js";
 
 export type RunnerDeps = {
   db: AppDb;
   config: AppConfig;
   llmConfig: LlmConfig | null;
   sandboxConfig: SandboxConfig | null;
-  sandboxGvisorConfig: SandboxConfig | null;
   events: ScanEvents;
   logger: Logger;
 };
@@ -246,7 +244,7 @@ function cloneCachedReport(cached: Report, scanId: string, source: ScanSource): 
 }
 
 export function createRunner(deps: RunnerDeps) {
-  const { db, config, llmConfig, sandboxConfig, sandboxGvisorConfig, events, logger } = deps;
+  const { db, config, llmConfig, sandboxConfig, events, logger } = deps;
 
   function setStage(scanId: string, stage: PipelineStage): void {
     db.update(scansTable).set({ stage }).where(eq(scansTable.id, scanId)).run();
@@ -463,18 +461,12 @@ export function createRunner(deps: RunnerDeps) {
     let planCommands = 0;
     let planSkipped: { reason: string; source: string }[] = [];
 
-    // 访客走 dry-run；登录用户优先 gVisor。执行前越权审查对两者都生效。
-    const sandbox = selectSandboxConfig(scan.userId, sandboxConfig, sandboxGvisorConfig);
-    if (sandbox.degraded) {
-      logger.warn({ scanId, userId: scan.userId }, "未配置 gVisor 沙箱，登录用户回退到 dry-run");
-    }
-
     if (classification.type === "has-scripts") {
       const plan = buildExecutionPlan(source, structure, classification);
       planSkipped = plan.skipped;
       let commandsToRun = plan.commands;
       let reviewFailure: string | null = null;
-      if (plan.commands.length > 0 && sandbox.config) {
+      if (plan.commands.length > 0 && sandboxConfig) {
         const decisions = new Map<string, { decision: "allow" | "block"; reason: string }>();
         const riskyScripts = new Set(
           staticResult.findings
@@ -561,7 +553,7 @@ export function createRunner(deps: RunnerDeps) {
           status: "skipped",
           detail: plan.skipped[0]?.reason ?? "未找到可执行入口",
         };
-      } else if (!sandbox.config) {
+      } else if (!sandboxConfig) {
         sandboxEngine = { name: "sandbox", status: "skipped", detail: "未配置沙箱服务" };
       } else if (commandsToRun.length === 0) {
         sandboxEngine = {
@@ -573,7 +565,7 @@ export function createRunner(deps: RunnerDeps) {
         };
       } else {
         try {
-          const result = await runInSandbox(sandbox.config, {
+          const result = await runInSandbox(sandboxConfig, {
             scanId,
             isolationLevel: plan.isolationLevel,
             timeoutMs: LIMITS.SANDBOX_TIMEOUT_MS,
