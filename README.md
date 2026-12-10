@@ -120,6 +120,7 @@ systemctl start skillsecurity-netguard.service
 ```
 
 注意：这是网络层限制，不是针对已拿到 runner root 的攻击者的强隔离；它主要阻止 runner 误连、横向访问 app 和访问公网。
+脚本会同时处理 `skillsecurity-runner` 与 `skillsecurity-runner-gvisor`；更新代码后如果该脚本有变化，需要重新 `install` 并 `systemctl restart skillsecurity-netguard.service`。
 
 ### gVisor 沙箱（登录用户）
 
