@@ -327,7 +327,8 @@ export function ChatPage({ me }: { me: Me }): React.JSX.Element {
                 </span>
               </div>
 
-              {mode === "text" && (
+              <div className="min-h-[130px]">
+                {mode === "text" && (
                 <div
                   onDragEnter={(event) => {
                     if (event.dataTransfer.types.includes("Files")) {
@@ -358,7 +359,7 @@ export function ChatPage({ me }: { me: Me }): React.JSX.Element {
                     chooseFile(files[0] ?? null);
                   }}
                   className={cn(
-                    "space-y-2 rounded-md transition-colors",
+                    "flex flex-col gap-2 rounded-md transition-colors",
                     dragging && "bg-blue-50/60 ring-1 ring-primary/30",
                   )}
                 >
@@ -405,7 +406,7 @@ export function ChatPage({ me }: { me: Me }): React.JSX.Element {
                         ? "可选：补充说明（文件会作为扫描内容）"
                         : "粘贴 SKILL.md、输入技能描述，或拖拽 .md / .txt / .zip 文件到这里…"
                     }
-                    className="min-h-[96px] text-sm"
+                    className="h-[90px] resize-none text-sm"
                   />
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -427,16 +428,21 @@ export function ChatPage({ me }: { me: Me }): React.JSX.Element {
               )}
 
               {mode === "git" && (
-                <Textarea
-                  value={gitUrl}
-                  onChange={(event) => setGitUrl(event.target.value)}
-                  placeholder="https://gitee.com/user/skill-repo"
-                  className="min-h-[56px] font-mono text-xs"
-                />
+                <div className="flex flex-col gap-2">
+                  <Textarea
+                    value={gitUrl}
+                    onChange={(event) => setGitUrl(event.target.value)}
+                    placeholder="https://github.com/user/skill-repo"
+                    className="h-[90px] resize-none font-mono text-xs"
+                  />
+                  <div className="h-8 text-[11px] leading-4 text-slate-500">
+                    <span className="block">GitHub / Gitee / GitLab 仓库地址都可以。</span>
+                  </div>
+                </div>
               )}
 
               {mode === "skillhub" && (
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                   <Textarea
                     value={text}
                     onChange={(event) => setText(event.target.value)}
@@ -447,18 +453,17 @@ export function ChatPage({ me }: { me: Me }): React.JSX.Element {
                       }
                     }}
                     placeholder="请根据 https://skillhub.cn/install/skillhub.md，安装 @scope/name。"
-                    className="min-h-[96px] text-sm"
+                    className="h-[90px] resize-none text-sm"
                   />
-                  <p className="text-[11px] leading-5 text-slate-500">
-                    仅解析 SkillHub 安装提示词。模板：
-                    <code className="ml-1 rounded bg-slate-100 px-1 py-0.5 text-[10px] text-slate-600">
+                  <div className="h-8 text-[11px] leading-4 text-slate-500">
+                    <span className="block">仅解析 SkillHub 安装提示词，未匹配会提示，不按普通文本扫描。</span>
+                    <code className="inline-block rounded bg-slate-100 px-1.5 font-sans text-[11px] leading-4 text-slate-700">
                       请根据 https://skillhub.cn/install/skillhub.md，安装 @scope/name。
                     </code>
-                    <br />
-                    未匹配到 SkillHub 包名时会返回提示，不会按普通文本扫描。
-                  </p>
+                  </div>
                 </div>
               )}
+              </div>
 
               <div className="mt-3 flex items-center gap-2">
                 <Button
