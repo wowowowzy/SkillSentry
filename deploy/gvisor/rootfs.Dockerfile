@@ -33,7 +33,7 @@ RUN set -eux; \
     find /usr/local/share -delete; \
     find /var/lib/apt -delete; \
     find /var/lib/dpkg -delete; \
-    find /var/lib/ucf -delete; \
+    [ ! -e /var/lib/ucf ] || find /var/lib/ucf -delete; \
     find /var/cache -mindepth 1 -delete; \
     find /var/log -mindepth 1 -delete; \
     find /etc/apt -mindepth 1 -delete; \
@@ -54,5 +54,5 @@ RUN set -eux; \
     chmod 1777 /tmp /var/tmp; \
     find / -xdev -type f -perm /6000 -exec chmod a-s {} +; \
     find / -xdev \( -type b -o -type c -o -type p -o -type s \) -delete; \
-    chmod -R a+rX /; \
+    find / -xdev ! -type l -exec chmod a+rX {} +; \
     chmod 1777 /tmp /var/tmp;
