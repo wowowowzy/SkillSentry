@@ -247,7 +247,11 @@ export class RunscBackend implements SandboxBackend {
         }
         // 复用同一份只读 rootfs；config.json 放在 bundle 根（runDir），
         // root.path 相对 bundle 指向 rootfs。
-        const ociConfig = buildOciConfig({ argv: command.argv, cwd: "/workspace" });
+        const ociConfig = buildOciConfig({
+          argv: command.argv,
+          cwd: "/workspace",
+          rootless: this.config.rootless,
+        });
         fs.writeFileSync(
           path.join(runDir, "config.json"),
           JSON.stringify(ociConfig, null, 2),
@@ -261,6 +265,8 @@ export class RunscBackend implements SandboxBackend {
           bundleDir: runDir,
           logDir,
           containerId,
+          ignoreCgroups: this.config.rootless,
+          directfs: this.config.directfs,
         });
         const executable = args.shift() ?? this.config.runscPath;
         const commandTimeout = Math.max(1000, Math.min(command.timeoutMs, remaining));

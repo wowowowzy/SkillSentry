@@ -15,6 +15,16 @@ const EnvSchema = z.object({
   SANDBOX_ROOTFS: z.string().default("/opt/skillsecurity/rootfs"),
   /** 后端模式：runsc 为真实执行；dry-run 不执行任何代码（fail closed） */
   SANDBOX_BACKEND: z.enum(["runsc", "dry-run"]).default("runsc"),
+  /** rootless：runsc 以非 root 身份运行，通过 OCI user namespace 映射到当前用户；不再使用 cgroup */
+  SANDBOX_ROOTLESS: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
+  /** DirectFS 开关；false 时退回 gofer 文件通道（更保守但更慢） */
+  SANDBOX_DIRECTFS: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
   /** 允许的请求时间戳偏差（秒） */
   SANDBOX_CLOCK_SKEW_SECONDS: z.coerce.number().int().min(1).max(3600).default(300),
   SANDBOX_MAX_BODY_BYTES: z.coerce.number().int().min(1024).max(16 * 1024 * 1024).default(2 * 1024 * 1024),
@@ -29,6 +39,8 @@ export type SandboxRunnerConfig = {
   workRoot: string;
   rootfs: string;
   backend: "runsc" | "dry-run";
+  rootless: boolean;
+  directfs: boolean;
   clockSkewSeconds: number;
   maxBodyBytes: number;
 };
@@ -51,6 +63,8 @@ export function loadRunnerConfig(env: NodeJS.ProcessEnv = process.env): SandboxR
     workRoot,
     rootfs: path.resolve(parsed.SANDBOX_ROOTFS),
     backend: parsed.SANDBOX_BACKEND,
+    rootless: parsed.SANDBOX_ROOTLESS,
+    directfs: parsed.SANDBOX_DIRECTFS,
     clockSkewSeconds: parsed.SANDBOX_CLOCK_SKEW_SECONDS,
     maxBodyBytes: parsed.SANDBOX_MAX_BODY_BYTES,
   };

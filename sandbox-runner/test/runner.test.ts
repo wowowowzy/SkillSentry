@@ -27,6 +27,8 @@ const config: SandboxRunnerConfig = {
   workRoot: "",
   rootfs: "",
   backend: "dry-run",
+  rootless: true,
+  directfs: true,
   clockSkewSeconds: 300,
   maxBodyBytes: 2 * 1024 * 1024,
 };
@@ -80,14 +82,25 @@ describe("hmac", () => {
 });
 
 describe("oci config", () => {
-  it("强制只读、非 root、无 capabilities、无新权限、限额与 seccomp", () => {
-    const config = buildOciConfig({ argv: ["bash", "x.sh"] });
+  it("rootless：user namespace 单 UID 映射、无 cgroup namespace、无 capabilities", () => {
+    const config = buildOciConfig({
+      argv: ["bash", "x.sh"],
+      rootless: true,
+      hostUid: 1000,
+      hostGid: 1000,
+    });
     expect(config.root).toMatchObject({ path: "rootfs", readonly: true });
     const process = config.process as Record<string, unknown>;
-    expect(process.user).toMatchObject({ uid: 65534, gid: 65534 });
+    // 映射后沙箱内 uid 0 = 宿主/容器内非特权用户 1000
+    expect(process.user).toMatchObject({ uid: 0, gid: 0 });
     expect(process.noNewPrivileges).toBe(true);
     expect(process.capabilities).toMatchObject({ bounding: [], effective: [] });
     const linux = config.linux as Record<string, unknown>;
+    expect(linux.uidMappings).toEqual([{ containerID: 0, hostID: 1000, size: 1 }]);
+    expect(linux.gidMappings).toEqual([{ containerID: 0, hostID: 1000, size: 1 }]);
+    const namespaces = linux.namespaces as { type: string }[];
+    expect(namespaces.map((n) => n.type)).toContain("user");
+    expect(namespaces.map((n) => n.type)).not.toContain("cgroup");
     const resources = linux.resources as Record<string, unknown>;
     expect(resources.pids).toMatchObject({ limit: 64 });
     expect(resources.devices).toEqual([{ allow: false, access: "rwm" }]);
@@ -95,18 +108,36 @@ describe("oci config", () => {
     expect(seccomp.syscalls[0]?.names).toContain("ptrace");
   });
 
-  it("runsc 参数包含断网与 strace", () => {
+  it("rootful 兼容模式：沙箱内 65534 且保留 cgroup namespace", () => {
+    const config = buildOciConfig({ argv: ["bash", "x.sh"], rootless: false });
+    const process = config.process as Record<string, unknown>;
+    expect(process.user).toMatchObject({ uid: 65534, gid: 65534 });
+    const linux = config.linux as Record<string, unknown>;
+    expect(linux.uidMappings).toBeUndefined();
+    const namespaces = linux.namespaces as { type: string }[];
+    expect(namespaces.map((n) => n.type)).toContain("cgroup");
+    expect(namespaces.map((n) => n.type)).not.toContain("user");
+  });
+
+  it("runsc 参数包含断网、strace、ignore-cgroups 与可选 directfs 开关", () => {
     const args = buildRunscArgs({
       runscPath: "runsc",
       stateDir: "/state",
       bundleDir: "/bundle",
       logDir: "/logs",
       containerId: "c1",
+      ignoreCgroups: true,
+      directfs: false,
     });
     expect(args).toContain("--network=none");
     expect(args).toContain("--strace");
+    expect(args).toContain("--ignore-cgroups");
+    expect(args).toContain("--directfs=false");
     expect(args).toContain("/logs/");
     expect(args.slice(-3)).toEqual(["--bundle", "/bundle", "c1"]);
+    // 全局参数必须位于 run 子命令之前
+    expect(args.indexOf("--ignore-cgroups")).toBeLessThan(args.indexOf("run"));
+    expect(args.indexOf("--directfs=false")).toBeLessThan(args.indexOf("run"));
   });
 });
 
