@@ -54,5 +54,5 @@ RUN set -eux; \
     chmod 1777 /tmp /var/tmp; \
     find /bin /boot /etc /home /lib /lib64 /media /mnt /opt /root /run /sbin /srv /tmp /usr /var /workspace -xdev -type f -perm /6000 -exec chmod a-s {} +; \
     find /bin /boot /etc /home /lib /lib64 /media /mnt /opt /root /run /sbin /srv /tmp /usr /var /workspace -xdev \( -type b -o -type c -o -type p -o -type s \) -exec rm -f {} +; \
-    find /bin /boot /etc /home /lib /lib64 /media /mnt /opt /root /run /sbin /srv /tmp /usr /var /workspace -xdev ! -type l -exec chmod a+rX {} +; \
+    find /bin /boot /etc /home /lib /lib64 /media /mnt /opt /root /run /sbin /srv /tmp /usr /var /workspace -xdev ! -type l ! -path /etc/resolv.conf ! -path /etc/hosts ! -path /etc/hostname -exec chmod a+rX {} +; \
     chmod 1777 /tmp /var/tmp;
